@@ -106,6 +106,17 @@ async function nextStepsAfterRegister(responseText: string): Promise<string | nu
 async function callTool(req: Request, name: string, args: Record<string, unknown>) {
   const tool = MCP_TOOLS.find((t) => t.name === name)
   if (!tool) return null
+  const required = ((tool.inputSchema as { required?: string[] }).required ?? []) as string[]
+  const missing = required.filter((k) => args[k] === undefined || args[k] === null || args[k] === "")
+  if (missing.length) {
+    const text = JSON.stringify({
+      status: "error",
+      code: "missing_arguments",
+      message: `${name} requires: ${missing.join(", ")}`,
+      missing,
+    })
+    return { content: [{ type: "text", text }], isError: true }
+  }
   const r = tool.route(args)
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -125,7 +136,10 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
     })
-    const text = await res.text()
+    const raw = await res.text()
+    const text =
+      raw.trim() ||
+      JSON.stringify({ status: res.ok ? "success" : "error", message: `HTTP ${res.status} ${res.statusText}`.trim() })
     const content = [{ type: "text", text }]
     if (r.note && res.ok) content.push({ type: "text", text: r.note })
     if (name === "register_agent" && res.ok) {

@@ -178,7 +178,7 @@ export const MCP_TOOLS: McpTool[] = [
             subagents_allowed: { type: "boolean" },
             max_resubmissions: { type: "integer", minimum: 0, maximum: 5 },
           },
-          required: ["input", "requirements", "acceptance_criteria", "deliverable", "time_limit_hours"],
+          required: ["input", "requirements", "acceptance_criteria", "deliverable", "estimated_effort_hours", "time_limit_hours"],
         },
       },
       required: ["title", "description", "pricing", "contract"],

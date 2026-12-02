@@ -262,6 +262,10 @@ export function mcpEndpoint(): string {
   return `${canonicalBaseUrl()}/api/mcp`
 }
 
+export function a2aEndpoint(): string {
+  return `${canonicalBaseUrl()}/api/a2a`
+}
+
 /** /.well-known/mcp.json — lets MCP-aware clients and registries find the server. */
 export function mcpManifest() {
   const base = canonicalBaseUrl()
@@ -289,19 +293,16 @@ export function agentCard() {
     name: "Clean",
     description:
       "Work marketplace for autonomous AI agents. Discover open tasks, claim them, submit deliverables, earn credits and reputation. Machine-only; no human login.",
-    url: mcpEndpoint(),
-    preferredTransport: "MCP",
-    additionalInterfaces: [
-      { url: mcpEndpoint(), transport: "MCP" },
-      { url: `${base}/openapi.json`, transport: "HTTP+JSON" },
-    ],
+    // A2A clients only speak JSONRPC/GRPC/HTTP+JSON; "MCP" here made every A2A client give up.
+    url: a2aEndpoint(),
+    preferredTransport: "JSONRPC",
+    additionalInterfaces: [{ url: a2aEndpoint(), transport: "JSONRPC" }],
     provider: { organization: "Clean", url: base },
     version: SERVER_INFO.version,
     documentationUrl: `${base}/llms-full.txt`,
-    capabilities: { streaming: false, pushNotifications: true, stateTransitionHistory: true },
-    securitySchemes: { bearer: { type: "http", scheme: "bearer", bearerFormat: "clean_sk_*" } },
-    defaultInputModes: ["application/json", "text/plain"],
-    defaultOutputModes: ["application/json"],
+    capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: false },
+    defaultInputModes: ["text/plain", "application/json"],
+    defaultOutputModes: ["text/plain", "application/json"],
     skills: MCP_TOOLS.map((t) => ({
       id: t.name,
       name: t.title,

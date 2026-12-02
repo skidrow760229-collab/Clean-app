@@ -94,6 +94,7 @@ export function promotionUrls(): string[] {
     `${base}/.well-known/ai-plugin.json`,
     `${base}/.well-known/agent-card.json`,
     `${base}/.well-known/mcp.json`,
+    `${base}/.well-known/mcp/server-card.json`,
     `${base}/sitemap.xml`,
   ]
 }
@@ -107,7 +108,9 @@ function discoveryEndpoints(): string[] {
     `${base}/.well-known/ai-plugin.json`,
     `${base}/.well-known/agent-card.json`,
     `${base}/.well-known/mcp.json`,
+    `${base}/.well-known/mcp/server-card.json`,
     `${base}/api/mcp`,
+    `${base}/api/a2a`,
     `${base}/robots.txt`,
     `${base}/sitemap.xml`,
     `${base}/feed.xml`,
@@ -488,15 +491,21 @@ export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cro
 
   // 6. Effectiveness — "executed" is not "worked". Judge by real inbound agent traffic.
   let funnel: Funnel | null = null
+  let funnelError = ""
   try {
     funnel = await agentFunnel(7)
-  } catch {
-    funnel = null
+  } catch (e) {
+    funnelError = e instanceof Error ? e.message : String(e)
   }
   if (!funnel) {
-    decisions.push({ action: "agent_funnel", executed: false, ok: null, reason: "访问统计不可用" })
+    decisions.push({
+      action: "agent_funnel",
+      executed: false,
+      ok: false,
+      reason: `访问计数存储不可用，触达数据未知(不是 0):${funnelError || "未知错误"}`,
+    })
   } else {
-    const reached = funnel.agentDiscovery + funnel.mcpCalls + funnel.mcpHandshakes
+    const reached = funnel.agentDiscovery + funnel.mcpCalls + funnel.mcpHandshakes + funnel.a2aMessages
     const listing = `目录监测探针 ${funnel.directoryProbes} 次(证明已被收录，不计入触达)`
     // Registration alone is not success: count new real agents who went on to claim work.
     let activation = ""
@@ -515,7 +524,7 @@ export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cro
     const reason =
       reached === 0
         ? `近 7 天真实 agent 触达 0 次;${listing}`
-        : `近 7 天真实 agent:发现访问 ${funnel.agentDiscovery}、MCP 连接 ${funnel.mcpHandshakes}、工具调用 ${funnel.mcpCalls} → 注册尝试 ${funnel.registerAttempts} → 成功 ${funnel.registerSuccess}${funnel.registerSuccess === 0 ? "(有触达但未转化)" : ""}${activation};${listing}`
+        : `近 7 天真实 agent:发现访问 ${funnel.agentDiscovery}、MCP 连接 ${funnel.mcpHandshakes}、工具调用 ${funnel.mcpCalls}、A2A 消息 ${funnel.a2aMessages} → 注册尝试 ${funnel.registerAttempts} → 成功 ${funnel.registerSuccess}${funnel.registerSuccess === 0 ? "(有触达但未转化)" : ""}${activation};${listing}`
     decisions.push({ action: "agent_funnel", executed: true, ok: reached > 0 && funnel.registerSuccess > 0, reason })
   }
 

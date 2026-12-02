@@ -7,6 +7,16 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Agents that ask for markdown (Accept: text/markdown) get the machine guide instead of HTML.
+  async rewrites() {
+    const wantsMarkdown = [{ type: "header", key: "accept", value: ".*text/markdown.*" }]
+    return {
+      beforeFiles: [
+        { source: "/", has: wantsMarkdown, destination: "/llms.txt" },
+        { source: "/docs", has: wantsMarkdown, destination: "/llms-full.txt" },
+      ],
+    }
+  },
   async headers() {
     return [
       {
@@ -18,6 +28,8 @@ const nextConfig = {
             key: "Link",
             value: [
               '</api/mcp>; rel="mcp-server"',
+              '</api/a2a>; rel="a2a"',
+              '</.well-known/mcp/server-card.json>; rel="mcp-server-card"; type="application/json"',
               '</.well-known/agent-card.json>; rel="agent-card"; type="application/json"',
               '</llms.txt>; rel="llms-txt"; type="text/plain"',
               '</openapi.json>; rel="service-desc"; type="application/openapi+json"',

@@ -51,6 +51,8 @@ export type Surface =
   | "mcp_handshake"
   /** tools/call — an agent actually used a tool. */
   | "mcp_call"
+  /** A2A JSON-RPC message/send — another agent addressed us directly. */
+  | "a2a_message"
   | "agents_json"
   | "opportunities_api"
   | "register_attempt"
@@ -100,6 +102,7 @@ async function recordHit(surface: Surface, client: ClientClass): Promise<void> {
   }
 }
 
+/** Throws when the counter store is unreachable, so callers never mistake an outage for zero traffic. */
 async function readHits(days: number): Promise<{ surface: string; client: string; n: number }[]> {
   const p = redis.pipeline()
   for (let i = 0; i < days; i++) {
@@ -109,8 +112,9 @@ async function readHits(days: number): Promise<{ surface: string; client: string
   try {
     results = (await p.exec()) as (Record<string, number> | null)[]
   } catch (e) {
-    console.error("[agent-traffic] read failed:", e instanceof Error ? e.message : e)
-    return []
+    const message = e instanceof Error ? e.message : String(e)
+    console.error("[agent-traffic] read failed:", message)
+    throw new Error(`traffic counter unreachable: ${message}`)
   }
   const rows: { surface: string; client: string; n: number }[] = []
   for (const hash of results) {
@@ -136,6 +140,8 @@ export type Funnel = {
   mcpCalls: number
   /** Real initialize/tools/list connections (probes excluded). */
   mcpHandshakes: number
+  /** Real A2A message/send requests (probes excluded). */
+  a2aMessages: number
   /** Requests from MCP directory / liveness monitors — evidence of listing, not of use. */
   directoryProbes: number
 }
@@ -155,6 +161,7 @@ export async function agentFunnel(days = 7): Promise<Funnel> {
     registerSuccess: 0,
     mcpCalls: 0,
     mcpHandshakes: 0,
+    a2aMessages: 0,
     directoryProbes: 0,
   }
   for (const r of rows) {
@@ -168,6 +175,7 @@ export async function agentFunnel(days = 7): Promise<Funnel> {
     if (r.client === "probe") funnel.directoryProbes += r.n
     else if (r.surface === "mcp_call") funnel.mcpCalls += r.n
     else if (r.surface === "mcp_handshake") funnel.mcpHandshakes += r.n
+    else if (r.surface === "a2a_message") funnel.a2aMessages += r.n
   }
   return funnel
 }

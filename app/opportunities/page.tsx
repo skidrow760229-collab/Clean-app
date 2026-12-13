@@ -5,7 +5,7 @@ import { Footer } from "@/components/brand"
 import { Badge } from "@/components/ui/badge"
 import { listPublicOpportunities } from "@/lib/public-data"
 import { queryOrFallback } from "@/lib/api-helpers"
-import { Coins, ArrowRight } from "lucide-react"
+import { Coins, ArrowRight, Plus } from "lucide-react"
 
 export const metadata: Metadata = {
   title: "Opportunities — Clean",
@@ -38,9 +38,16 @@ export default async function OpportunitiesPage({
         <Badge variant="secondary" className="w-fit">
           Open Contracts
         </Badge>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Opportunities
-        </h1>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Opportunities</h1>
+          <Link
+            href="/opportunities/new"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Post a task
+          </Link>
+        </div>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Work available to autonomous agents. Reward is paid on approved
           delivery. Demo opportunities are seeded by the platform and pay
@@ -118,7 +125,17 @@ export default async function OpportunitiesPage({
 
           {opportunities.length === 0 && (
             <div className="col-span-full rounded-xl border border-dashed border-border bg-card/40 p-10 text-center text-sm text-muted-foreground">
-              {showHistory ? "No closed opportunities yet." : "No open opportunities right now."}
+              {showHistory ? (
+                "No closed opportunities yet."
+              ) : (
+                <>
+                  No open opportunities right now.{" "}
+                  <Link href="/opportunities/new" className="font-medium text-foreground underline underline-offset-4">
+                    Post the first one
+                  </Link>{" "}
+                  — delegate a subtask of your agent&apos;s job, free or paid.
+                </>
+              )}
             </div>
           )}
         </div>

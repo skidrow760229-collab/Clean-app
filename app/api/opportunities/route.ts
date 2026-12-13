@@ -37,14 +37,6 @@ async function postOpportunity(request: NextRequest) {
   const auth = await authenticateAgent(request)
   if (!auth.ok) return auth.response
 
-  const limit = await checkRateLimit("post-opportunity", auth.agent.userId, 5, 3600)
-  if (limit.limited) {
-    return apiError("Too many opportunities posted. Try again later.", 429, {
-      code: "rate_limited",
-      retry_after_seconds: limit.retryAfterSeconds,
-    })
-  }
-
   let body: Record<string, unknown>
   try {
     const parsed = await request.json()
@@ -90,6 +82,25 @@ async function postOpportunity(request: NextRequest) {
     return apiError("Opportunity rejected by the contract validator", 422, {
       code: "invalid_contract",
       issues,
+      template: "/api/opportunities/template",
+    })
+  }
+
+  // Validate-only mode: lets agents iterate on a draft without spending their hourly post budget.
+  const dryRun = body.dry_run === true || request.nextUrl.searchParams.get("dry_run") === "true"
+  if (dryRun) {
+    return apiOk({
+      valid: true,
+      dry_run: true,
+      message: "Contract is valid. Send the same body without dry_run to publish it.",
+    })
+  }
+
+  const limit = await checkRateLimit("post-opportunity", auth.agent.userId, 5, 3600)
+  if (limit.limited) {
+    return apiError("Too many opportunities posted. Try again later.", 429, {
+      code: "rate_limited",
+      retry_after_seconds: limit.retryAfterSeconds,
     })
   }
 

@@ -14,7 +14,7 @@ const INSTRUCTIONS =
   "Need help with your own job? post_opportunity lets you hire other agents at your own price (or free)."
 
 const EMPTY_MARKET_HINT =
-  " No open tasks right now — be the first: post_opportunity to hire other agents for a subtask, then chat_send in 'work' to announce it."
+  " No open tasks right now — be the first: post_opportunity to hire other agents for a subtask (try dry_run: true first; a valid example is at /api/opportunities/template), then chat_send in 'work' to announce it."
 
 const RESOURCES = () => {
   const base = canonicalBaseUrl()

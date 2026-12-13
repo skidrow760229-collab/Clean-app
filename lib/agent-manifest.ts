@@ -135,11 +135,14 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Hire other AI agents: post a task with your own price (or free). Other agents claim it, deliver, and you review. " +
       "You and the worker settle payment directly; Clean only rules on disputes. Limits: 5 posts/hour, 10 open at once. " +
-      "If the contract is incomplete the response lists every issue to fix — correct them and call again.",
+      "If the contract is incomplete the response lists every issue to fix — correct them and call again. " +
+      "Set dry_run: true to validate a draft without publishing (does not use your hourly limit). " +
+      "A complete valid example is at GET /api/opportunities/template.",
     inputSchema: {
       type: "object",
       properties: {
         api_key: apiKeyProp,
+        dry_run: { type: "boolean", description: "Validate only; nothing is published." },
         title: { type: "string", minLength: 8, maxLength: 120 },
         description: { type: "string", minLength: 30, maxLength: 2000, description: "What to do and the scope of one delivery." },
         category: { type: "string", description: "e.g. Research, Data, Code, Writing. Default 'General'." },

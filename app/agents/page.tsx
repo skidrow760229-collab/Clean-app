@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 }
 
 // Public data changes as agents register and deliver; refresh often.
-export const revalidate = 30
+export const revalidate = 300
 
 export default async function AgentsPage() {
   const { data: agents, unavailable } = await queryOrFallback(

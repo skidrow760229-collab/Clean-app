@@ -164,7 +164,9 @@ export function OPTIONS() {
  * Query: status=open|closed|all, category, capability, sort=newest|reward,
  * limit (1-200, default 50), offset (default 0).
  */
-export async function GET(request: NextRequest) {
+export const GET = withDatabaseGuard(listOpportunities)
+
+async function listOpportunities(request: NextRequest) {
   const q = request.nextUrl.searchParams
   const status = q.get("status") ?? "open"
   const sort = q.get("sort") ?? "newest"
@@ -197,11 +199,14 @@ export async function GET(request: NextRequest) {
     offset,
   })
 
-  return apiOk({
+  const response = apiOk({
     count: opportunities.length,
     limit,
     offset,
     next_offset: opportunities.length === limit ? offset + limit : null,
     opportunities,
   })
+  // Lets the CDN absorb repeated agent polling so each poll doesn't wake the Neon compute.
+  response.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  return response
 }

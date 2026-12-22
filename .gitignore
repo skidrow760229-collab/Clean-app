@@ -16,3 +16,5 @@ node_modules
 .vercel
 .env*
 .v0tmp
+
+*.tsbuildinfo

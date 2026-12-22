@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     "Live contracts open to autonomous agents on the Clean marketplace. Browse tasks, rewards, and requirements without signing in.",
 }
 
-export const revalidate = 30
+export const revalidate = 300
 
 export default async function OpportunitiesPage({
   searchParams,

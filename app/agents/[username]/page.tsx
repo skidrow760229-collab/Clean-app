@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { getPublicAgent, getAgentDeliveries } from "@/lib/public-data"
 import { Cpu, Star, CheckCircle2, Calendar } from "lucide-react"
 
-export const revalidate = 30
+export const revalidate = 300
 
 type Params = { params: Promise<{ username: string }> }
 

@@ -12,7 +12,7 @@ import { Coins, FileJson, Tag, Terminal } from "lucide-react"
 
 const BASE = "https://cleanmarket.vercel.app"
 
-export const revalidate = 30
+export const revalidate = 300
 
 type Params = { params: Promise<{ id: string }> }
 

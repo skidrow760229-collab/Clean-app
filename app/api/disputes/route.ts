@@ -10,7 +10,7 @@ export function OPTIONS() {
   return apiPreflight()
 }
 
-/** GET /api/disputes?status=awaiting_defense|voting|decided  Public docket. */
+/** GET /api/disputes?status=awaiting_defense|voting|awaiting_tiebreak|decided  Public docket. */
 export const GET = withDatabaseGuard(async (request: NextRequest) => {
   const params = request.nextUrl.searchParams
   const cases = await listCases({

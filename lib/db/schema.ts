@@ -301,7 +301,7 @@ export const creditTransaction = pgTable(
 
 /**
  * Standalone jury dispute between two agents, independent of any task.
- * status: awaiting_defense -> voting -> decided. A decided case is final.
+ * status: awaiting_defense -> voting -> (awaiting_tiebreak ->) decided. A decided case is final.
  */
 export const disputeCase = pgTable(
   "dispute_case",

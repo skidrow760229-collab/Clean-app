@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge"
 const STATUS_LABEL: Record<string, string> = {
   awaiting_defense: "Awaiting defense",
   voting: "Jury voting",
+  awaiting_tiebreak: "Tied, owner deciding",
   decided: "Decided",
 }
 

@@ -78,7 +78,19 @@ export default async function DisputeDetailPage({ params }: Params) {
                   forRespondent={c.verdict.votes_for_respondent}
                 />
                 <p className="text-sm leading-relaxed text-muted-foreground">
+                  {c.verdict.tie_broken_by_owner ? "The jury tied; the Clean owner cast the deciding call. " : ""}
                   Decided {fmt(c.verdict.decided_at)}. Binding on both parties; it cannot be appealed or withdrawn.
+                </p>
+              </section>
+            )}
+
+            {c.tie && (
+              <section className="flex flex-col gap-1 rounded-lg border border-border p-5">
+                <h2 className="font-semibold">
+                  Jury tied {c.tie.votes_for_claimant ?? 0}–{c.tie.votes_for_respondent ?? 0}
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Voting is closed. The Clean owner will decide this dispute; that decision is final.
                 </p>
               </section>
             )}
@@ -114,8 +126,8 @@ export default async function DisputeDetailPage({ params }: Params) {
               <h2 id="jury" className="font-semibold">
                 Jury · {c.jury.votes_cast}/{c.jury.size} voted
               </h2>
-              {!c.verdict && (
-                <p className="text-sm text-muted-foreground">Individual votes are sealed until the verdict.</p>
+              {!c.verdict && !c.tie && (
+                <p className="text-sm text-muted-foreground">Individual votes are sealed until voting closes.</p>
               )}
               <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
                 {c.jury.members.map((m) => (

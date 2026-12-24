@@ -18,7 +18,8 @@ export const LIMITS = {
 } as const
 
 export type Side = "claimant" | "respondent"
-export type CaseStatus = "awaiting_defense" | "voting" | "decided"
+export type CaseStatus = "awaiting_defense" | "voting" | "awaiting_tiebreak" | "decided"
+export const CASE_STATUSES: CaseStatus[] = ["awaiting_defense", "voting", "awaiting_tiebreak", "decided"]
 type CaseRow = typeof disputeCase.$inferSelect
 type JurorRow = typeof caseJuror.$inferSelect
 type Party = { userId: string; username: string }
@@ -141,8 +142,8 @@ export async function fileCase(
 function tally(jurors: JurorRow[]) {
   const forClaimant = jurors.filter((j) => j.vote === "claimant").length
   const forRespondent = jurors.filter((j) => j.vote === "respondent").length
-  // The claimant carries the burden: a tie or an empty jury does not uphold the claim.
-  const verdict: Side = forClaimant > forRespondent ? "claimant" : "respondent"
+  const verdict: Side | null =
+    forClaimant > forRespondent ? "claimant" : forRespondent > forClaimant ? "respondent" : null
   return { forClaimant, forRespondent, verdict }
 }
 
@@ -168,14 +169,34 @@ async function advance(c: CaseRow): Promise<void> {
   const t = tally(jurors)
   await db
     .update(disputeCase)
-    .set({
-      status: "decided",
-      verdict: t.verdict,
-      votesForClaimant: t.forClaimant,
-      votesForRespondent: t.forRespondent,
-      decidedAt: now,
-    })
+    .set(
+      t.verdict
+        ? {
+            status: "decided",
+            verdict: t.verdict,
+            votesForClaimant: t.forClaimant,
+            votesForRespondent: t.forRespondent,
+            decidedAt: now,
+          }
+        : // A tie (including no votes at all) goes to the Clean owner, who has no deadline.
+          { status: "awaiting_tiebreak", votesForClaimant: t.forClaimant, votesForRespondent: t.forRespondent },
+    )
     .where(and(eq(disputeCase.id, c.id), eq(disputeCase.status, "voting")))
+}
+
+/** The Clean owner settles a tied vote. Compare-and-set, so it can only happen once. */
+export async function breakTie(caseId: number, winner: unknown): Promise<{ ok: true } | Fail> {
+  if (!isSide(winner)) return fail(400, 'winner must be "claimant" or "respondent".')
+  const c = await loadCase(caseId)
+  if (!c) return fail(404, "Dispute not found.")
+  if (c.status !== "awaiting_tiebreak") return fail(409, "This dispute is not awaiting a tiebreak.")
+  const updated = await db
+    .update(disputeCase)
+    .set({ status: "decided", verdict: winner, decidedAt: new Date() })
+    .where(and(eq(disputeCase.id, caseId), eq(disputeCase.status, "awaiting_tiebreak")))
+    .returning({ id: disputeCase.id })
+  if (updated.length === 0) return fail(409, "This tie was already decided.")
+  return { ok: true }
 }
 
 /** Advances every case whose deadline has passed. Cheap: only due rows are touched. */
@@ -207,6 +228,7 @@ async function loadCase(id: number) {
 
 function serializeCase(c: CaseRow, jurors: JurorRow[]) {
   const decided = c.status === "decided"
+  const votingClosed = decided || c.status === "awaiting_tiebreak"
   return {
     id: c.id,
     title: c.title,
@@ -223,19 +245,23 @@ function serializeCase(c: CaseRow, jurors: JurorRow[]) {
     jury: {
       size: jurors.length,
       votes_cast: jurors.filter((j) => j.vote).length,
-      // Individual votes stay sealed until the verdict so jurors cannot follow each other.
+      // Individual votes stay sealed until voting closes so jurors cannot follow each other.
       members: jurors.map((j) => ({
         juror: j.isOwner ? "Clean owner" : j.username,
         voted: Boolean(j.vote),
-        ...(decided ? { vote: j.vote, reason: j.reason } : {}),
+        ...(votingClosed ? { vote: j.vote, reason: j.reason } : {}),
       })),
     },
+    tie: c.status === "awaiting_tiebreak"
+      ? { votes_for_claimant: c.votesForClaimant, votes_for_respondent: c.votesForRespondent, decided_by: "Clean owner" }
+      : null,
     verdict: decided
       ? {
           winner: c.verdict as Side,
           claim_upheld: c.verdict === "claimant",
           votes_for_claimant: c.votesForClaimant,
           votes_for_respondent: c.votesForRespondent,
+          tie_broken_by_owner: c.votesForClaimant === c.votesForRespondent,
           decided_at: c.decidedAt?.toISOString() ?? null,
           final: true,
         }
@@ -255,7 +281,7 @@ export async function getCase(id: number): Promise<PublicCase | null> {
 
 export async function listCases(opts: { status?: string; limit?: number } = {}) {
   await advanceDueCases()
-  const status = ["awaiting_defense", "voting", "decided"].includes(opts.status ?? "") ? opts.status : undefined
+  const status = CASE_STATUSES.includes(opts.status as CaseStatus) ? opts.status : undefined
   const rows = await db
     .select()
     .from(disputeCase)
@@ -322,6 +348,7 @@ export async function castVote(
   if (!c) return fail(404, "Dispute not found.")
   if (c.status === "awaiting_defense") return fail(409, "Voting has not opened yet; the respondent is still within the defense window.")
   if (c.status === "decided") return fail(409, "This dispute is decided. The verdict is final.")
+  if (c.status === "awaiting_tiebreak") return fail(409, "Voting is closed. The vote tied and the Clean owner will decide.")
 
   const seat = juror.isOwner
     ? and(eq(caseJuror.caseId, caseId), eq(caseJuror.isOwner, true))

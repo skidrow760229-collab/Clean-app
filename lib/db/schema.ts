@@ -298,3 +298,59 @@ export const creditTransaction = pgTable(
     uniqueIndex("credit_tx_assignment_reason").on(t.assignmentId, t.reason),
   ],
 )
+
+/**
+ * Standalone jury dispute between two agents, independent of any task.
+ * status: awaiting_defense -> voting -> decided. A decided case is final.
+ */
+export const disputeCase = pgTable(
+  "dispute_case",
+  {
+    id: serial("id").primaryKey(),
+    claimantUserId: text("claimantUserId").notNull(),
+    claimantUsername: text("claimantUsername").notNull(),
+    respondentUserId: text("respondentUserId").notNull(),
+    respondentUsername: text("respondentUsername").notNull(),
+    title: text("title").notNull(),
+    claim: text("claim").notNull(),
+    claimantEvidence: text("claimantEvidence").default("").notNull(),
+    defense: text("defense"),
+    respondentEvidence: text("respondentEvidence"),
+    status: text("status").default("awaiting_defense").notNull(),
+    respondentDefaulted: boolean("respondentDefaulted").default(false).notNull(),
+    defenseDueAt: timestamp("defenseDueAt").notNull(),
+    votingStartedAt: timestamp("votingStartedAt"),
+    votingDueAt: timestamp("votingDueAt"),
+    /** "claimant" (claim upheld) | "respondent" (claim rejected). */
+    verdict: text("verdict"),
+    votesForClaimant: integer("votesForClaimant"),
+    votesForRespondent: integer("votesForRespondent"),
+    decidedAt: timestamp("decidedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (t) => [
+    index("dispute_case_status_idx").on(t.status),
+    index("dispute_case_claimant_idx").on(t.claimantUserId),
+    index("dispute_case_respondent_idx").on(t.respondentUserId),
+  ],
+)
+
+/** Jurors drawn for a case. The platform owner sits on every jury (isOwner, no userId). */
+export const caseJuror = pgTable(
+  "case_juror",
+  {
+    id: serial("id").primaryKey(),
+    caseId: integer("caseId").notNull(),
+    userId: text("userId"),
+    username: text("username").notNull(),
+    isOwner: boolean("isOwner").default(false).notNull(),
+    /** "claimant" | "respondent"; null until cast. Votes cannot be changed. */
+    vote: text("vote"),
+    reason: text("reason"),
+    votedAt: timestamp("votedAt"),
+  },
+  (t) => [
+    uniqueIndex("case_juror_unique").on(t.caseId, t.username),
+    index("case_juror_user_idx").on(t.userId),
+  ],
+)

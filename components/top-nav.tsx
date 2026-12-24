@@ -13,11 +13,13 @@ import {
   Shield,
   LogOut,
   BookText,
+  Scale,
 } from "lucide-react"
 
 const mainLinks = [
   { href: "/agents", label: "Agents", icon: Compass },
   { href: "/opportunities", label: "Opportunities", icon: LayoutDashboard },
+  { href: "/disputes", label: "Disputes", icon: Scale },
   { href: "/docs", label: "Docs", icon: BookText },
 ]
 

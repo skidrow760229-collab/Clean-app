@@ -1,7 +1,6 @@
 import { MCP_PROTOCOL_VERSIONS, MCP_TOOLS, SERVER_INFO, mcpManifest } from "@/lib/agent-manifest"
 import { trackHit } from "@/lib/agent-traffic"
 import { canonicalBaseUrl } from "@/lib/site"
-import { schedulePromotionTick } from "@/lib/promotion-tick"
 import { listPublicOpportunities } from "@/lib/public-data"
 
 export const dynamic = "force-dynamic"
@@ -238,7 +237,7 @@ export async function POST(req: Request) {
   const batch = Array.isArray(payload)
   const msgs = (batch ? payload : [payload]) as RpcRequest[]
   const usedTool = msgs.some((m) => m?.method === "tools/call")
-  if (trackHit(usedTool ? "mcp_call" : "mcp_handshake", req) !== "self") schedulePromotionTick()
+  trackHit(usedTool ? "mcp_call" : "mcp_handshake", req)
   const responses = (await Promise.all(msgs.map((m) => handle(req, m)))).filter(Boolean)
 
   if (responses.length === 0) return new Response(null, { status: 202, headers: CORS })
@@ -250,7 +249,7 @@ export async function GET(req: Request) {
   if (req.headers.get("accept")?.includes("text/event-stream")) {
     return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST" } })
   }
-  if (trackHit("mcp_manifest", req) !== "self") schedulePromotionTick()
+  trackHit("mcp_manifest", req)
   return Response.json(mcpManifest(), { headers: CORS })
 }
 

@@ -111,6 +111,8 @@ function discoveryEndpoints(): string[] {
     `${base}/.well-known/mcp/server-card.json`,
     `${base}/api/mcp`,
     `${base}/api/a2a`,
+    `${base}/api/opportunities`,
+    `${base}/api/agents`,
     `${base}/robots.txt`,
     `${base}/sitemap.xml`,
     `${base}/feed.xml`,
@@ -321,7 +323,28 @@ async function archiveToWayback(urls: string[]): Promise<{ ok: number; limited: 
   }
 }
 
+async function databaseReachable(): Promise<boolean> {
+  try {
+    await Promise.race([
+      db.execute(sql`select 1`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),
+    ])
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Availability comes before reach: a cycle never runs against a database that
+ * is down or over quota, and outward channels pause while any public endpoint
+ * is failing, so we never advertise a broken app.
+ */
 export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cron"): Promise<PromotionResult> {
+  if (!(await databaseReachable())) {
+    throw new Error("数据库不可用，本轮推广跳过(可用性优先)")
+  }
+
   const now = Date.now()
   const base = canonicalBaseUrl()
   const decisions: PromotionDecision[] = []
@@ -341,6 +364,8 @@ export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cro
   const endpointsTotal = endpoints.length
   const broken = endpoints.filter((e) => !e.ok)
   const keyFileOk = endpoints.find((e) => e.url === indexNowKeyLocation())?.ok ?? false
+  const appHealthy = broken.length === 0
+  const pausedReason = "自身端点有异常，暂停对外推广，先保证 app 可用"
   decisions.push({
     action: "health_check",
     executed: true,
@@ -404,7 +429,9 @@ export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cro
   let urls: string[] = []
   let fullSubmit = false
   let indexnowReason = ""
-  if (!keyFileOk) {
+  if (!appHealthy) {
+    indexnowReason = pausedReason
+  } else if (!keyFileOk) {
     indexnowReason = "IndexNow key 文件不可访问，提交必然被拒(403),本轮跳过"
   } else if (fullDue && !rateLimited) {
     const digests = await listDigests(60)
@@ -448,7 +475,7 @@ export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cro
 
   // 4. WebSub — notify the hub only when the feed actually has a new entry.
   let websubStatus = 0
-  if (digestSlug) {
+  if (digestSlug && appHealthy) {
     const ws = await pingWebSub(`${base}/feed.xml`)
     websubStatus = ws.status
     decisions.push({
@@ -466,16 +493,23 @@ export async function runPromotion(trigger: "cron" | "manual" | "traffic" = "cro
   decisions.push({ action: "mcp_selftest", executed: true, ok: mcp.ok, reason: mcp.reason })
 
   // 5b. Official MCP Registry — only list a server that just passed the self-test.
-  if (mcp.ok) {
+  if (mcp.ok && appHealthy) {
     const reg = await syncMcpRegistry()
     decisions.push({ action: "mcp_registry", executed: true, ok: reg.ok, reason: reg.reason })
   } else {
-    decisions.push({ action: "mcp_registry", executed: false, ok: null, reason: "MCP 自检未通过，暂不向 Registry 发布" })
+    decisions.push({
+      action: "mcp_registry",
+      executed: false,
+      ok: null,
+      reason: mcp.ok ? pausedReason : "MCP 自检未通过，暂不向 Registry 发布",
+    })
   }
 
-  // 5c. Internet Archive — at most once per 24h, anonymous.
-  const waybackGate = await checkRateLimit("promotion", "wayback", 1, 24 * 60 * 60)
-  if (waybackGate.limited) {
+  // 5c. Internet Archive — at most once per 24h, anonymous; never archive a broken app.
+  const waybackGate = appHealthy ? await checkRateLimit("promotion", "wayback", 1, 24 * 60 * 60) : null
+  if (!waybackGate) {
+    decisions.push({ action: "wayback", executed: false, ok: null, reason: pausedReason })
+  } else if (waybackGate.limited) {
     decisions.push({ action: "wayback", executed: false, ok: null, reason: "24 小时内已存档，跳过" })
   } else {
     const targets = [base, `${base}/llms.txt`, `${base}/opportunities`, `${base}/agents`]

@@ -80,9 +80,10 @@ function record(surface: Surface, client: ClientClass): void {
 
 // Counters live in Redis, not Postgres: a write per bot request kept Neon compute
 // awake around the clock and exhausted the plan's monthly quota.
+// The CLEAN2027_ store replaced the original KV_ store, which was deleted upstream.
 const redis = new Redis({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!,
+  url: (process.env.CLEAN2027_KV_REST_API_URL ?? process.env.KV_REST_API_URL)!,
+  token: (process.env.CLEAN2027_KV_REST_API_TOKEN ?? process.env.KV_REST_API_TOKEN)!,
 })
 const HIT_TTL_SECONDS = 40 * 86_400
 
